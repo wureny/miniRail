@@ -1,6 +1,7 @@
 import { PiArrowRight, PiArrowsClockwise } from "react-icons/pi";
 import { useEffect, useState } from "react";
-import { Addr } from "../components/bits";
+import { ProjectLinks, ReviewGuide } from "../components/Review";
+import { Addr, TxLink } from "../components/bits";
 import { deployment, networkLabel, isLocal } from "../lib/chain";
 import { num } from "../lib/format";
 import { gas } from "../generated/gas";
@@ -11,6 +12,7 @@ export function How() {
   return (
     <div className="page how">
       <Rail />
+      {!isLocal && <ReviewGuide />}
       <Steps />
       <Gas />
       <Limits />
@@ -57,8 +59,13 @@ function Rail() {
         An agent buys 100 API quotes at 0.01 RUSD each. The owner sets a budget, the agent signs each purchase, and the merchant collects 1 RUSD in a single settlement.
       </p>
       <div className="journey">
+        {isLocal ? <>
         <a className="btn primary" href="#/owner">Open owner console <PiArrowRight /></a>
         <a className="link" href="#/merchant">View merchant dashboard <PiArrowRight /></a>
+        </> : <>
+          <a className="btn primary" href="#/merchant">Explore recorded demo <PiArrowRight /></a>
+          <ProjectLinks />
+        </>}
       </div>
       <div className={`panel rail ${settled ? "rail-settled" : ""}`}>
         <div className="rail-row">
@@ -110,7 +117,7 @@ function Steps() {
       </ol>
       <p className="note">{isLocal
         ? "Try it locally. Select Owner, check the budget, then click Run 100 calls. Switch to Merchant and settle the latest voucher."
-        : "Run the agent from your terminal with npm run agent -- run --calls 100. Follow the calls in the merchant dashboard and connect a wallet to settle."}</p>
+        : "Explore the historical run without a wallet. Live activity shows the current API and may contain different channels. Funding and rule changes are counted separately."}</p>
     </section>
   );
 }
@@ -144,6 +151,7 @@ function Gas() {
         {(100 - (channel / (perCall * CALLS)) * 100).toFixed(1)}% less gas than individual EIP-3009 transfers in this example. The estimates use {gas.samples} samples per direct method
         and one channel on {(gas.network as string) === "sepolia" ? "Sepolia" : "a local test chain"}. The first channel can cost more.
       </p>
+      {!isLocal && <p className="caption">The benchmark used a separate channel, #4 (<TxLink hash={gas.txs.open} label="open ↗" /> and <TxLink hash={gas.txs.settle} label="settle ↗" />). Channel #1 was the first run and used 994,187 gas. Per-call totals are projections.</p>}
     </section>
   );
 }

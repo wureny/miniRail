@@ -2,7 +2,8 @@ import { useState } from "react";
 import { isAddress, parseSignature, type Address } from "viem";
 import { Addr, EditAmount, Stat, Track, TxLink } from "../components/bits";
 import { SpendChart } from "../components/SpendChart";
-import { chain, deployment, publicClient } from "../lib/chain";
+import { Mode } from "../components/Review";
+import { chain, deployment, publicClient, isLocal } from "../lib/chain";
 import { clock, duration, parseRusd, rusd, sameAddress, shortAddress } from "../lib/format";
 import {
   channelContract,
@@ -31,8 +32,8 @@ export function Owner() {
   const activity = useActivity();
   const { send, busy } = useTx();
 
-  if (wallet.isError) return <div className="page"><p className="note">Cannot read the contracts. Check the {chain.name} RPC and reload.</p></div>;
-  if (!wallet.data) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (wallet.isError) return <div className="page">{!isLocal && <Mode page="owner" live />}<p className="note">Cannot read the contracts. Check the {chain.name} RPC and reload.</p></div>;
+  if (!wallet.data) return <div className="page">{!isLocal && <Mode page="owner" live />}<p className="muted">Loading…</p></div>;
 
   const w = wallet.data;
   const isOwner = sameAddress(address, w.owner);
@@ -60,6 +61,7 @@ export function Owner() {
           </div>
         </div>
         <div className="head-action">
+          {!isLocal && <Mode page="owner" live />}
           <span className={`state ${w.paused ? "state-off" : ""}`}>{w.paused ? "Paused" : "Active"}</span>
           <button className={`btn btn-lg ${w.paused ? "btn-dark" : "btn-stop"}`} onClick={togglePause} disabled={!isOwner || busy}>
             {w.paused ? "Resume agent" : "Pause agent"}

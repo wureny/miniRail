@@ -1,0 +1,47 @@
+name: MiniRail checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Solidity tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Install Foundry libraries
+        run: |
+          forge install foundry-rs/forge-std@v1.18.0 OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git
+      - name: Unit, fuzz and invariant tests
+        run: forge test --summary
+  application:
+    name: Merchant, experiment log and web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            offchain/package-lock.json
+      - run: npm ci --prefix offchain
+      - run: npm ci --prefix web
+      - run: npm --prefix offchain run typecheck
+      - run: npm run verify -- --offline
+      - run: npm --prefix web run build

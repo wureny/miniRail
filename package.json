@@ -13,6 +13,7 @@
     "merchant": "npm --prefix offchain run merchant --",
     "agent": "npm --prefix offchain run agent --",
     "web": "npm --prefix web run dev",
-    "install:all": "npm --prefix offchain install && npm --prefix web install"
+    "install:all": "npm --prefix offchain install && npm --prefix web install",
+    "verify": "offchain/node_modules/.bin/tsx scripts/verify.ts"
   }
 }

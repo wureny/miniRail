@@ -1,19 +1,41 @@
 # MiniRail
 
-Budget-controlled wallets and payment channels that let an AI agent pay for APIs per request on Ethereum.
+[![MiniRail checks](https://github.com/wureny/miniRail/actions/workflows/checks.yml/badge.svg)](https://github.com/wureny/miniRail/actions/workflows/checks.yml)
 
-**An agent makes 100 paid API calls. Ethereum records 2 transactions.** The wallet checks the full deposit against the owner’s rules before the first paid call. Funding, configuration, and separate rejection tests are outside the two-transaction count.
+**100 paid API calls, 2 Ethereum transactions.** An owner sets spending rules for an agent. The agent locks 1 RUSD in a channel, buys 100 simulated ETH quotes at 0.01 RUSD each and signs a running total. The merchant collects the final amount on Ethereum Sepolia. I built MiniRail for my blockchain course at NYU Tandon.
 
-Technical final project for the blockchain course at NYU Tandon. Deployed on Ethereum Sepolia; also runs locally on Anvil.
+[Open the website](https://minirail-ashen.vercel.app/) · [Paper draft](docs/paper.md) · [Experiment data](docs/experiments/) · [Test results](https://github.com/wureny/miniRail/actions/workflows/checks.yml)
 
-[Live demo](https://minirail-ashen.vercel.app) · [Paper draft](docs/paper.md) · [Demo script](docs/demo-script.md) · [Sepolia gas measurements](docs/gas-sepolia.json)
+## Quick verification · no wallet or installation required
+
+| What to open | What to do | Expected result |
+|---|---|---|
+| [How it works](https://minirail-ashen.vercel.app/#/how) | Click **Try the API** to make an unpaid request. | The live API replies HTTP 402 and asks for 0.01 RUSD. |
+| [Recorded demo](https://minirail-ashen.vercel.app/#/merchant) | Click **Replay 100 calls**. Drag the slider or expand the log. | The signed total rises by 0.01 RUSD per call. The second transaction settles 1.00 RUSD. |
+| [Channel #1](https://minirail-ashen.vercel.app/#/merchant) | Click **Verify on Sepolia**. Inspect **Open** and **Settle** on Etherscan. | The two receipts, final voucher signer and token transfer match the recorded run. |
+| [Owner console](https://minirail-ashen.vercel.app/#/owner) | Click **Check 3 receipts**. | A deposit exceeds the budget and reverts. The owner pauses the wallet. The next direct payment reverts. |
+| [GitHub Actions](https://github.com/wureny/miniRail/actions/workflows/checks.yml) | Open a completed run, then **Solidity tests**. | Inspect the unit, fuzz and invariant tests. The other job checks the merchant code, saved log and web build. |
+
+The replay uses a [saved merchant log](docs/experiments/channel-1.json). Sepolia confirms the deposit and payout. The 100 individual requests are off-chain. The live tabs show current state and may show different channels. The two transactions exclude setup and separate policy experiments. If a public RPC is unavailable, use the [receipt links below](#results).
+
+### Optional command-line verification
+
+With Node 22+ and a clone of this repo, run the same read-only checks without a private key or RPC configuration.
+
+```bash
+npm ci --prefix offchain
+npm ci --prefix web
+npm run verify
+```
+
+[Verification code](web/src/lib/verify.ts) · [Evidence and limitations](docs/experiments/README.md) · [Full local setup](#run-it-locally)
 
 ## The problem
 
 AI agents are starting to pay for APIs and data per request, for example through Coinbase's x402 protocol, which revives the HTTP status code `402 Payment Required`. Two problems show up:
 
 1. **Control.** An agent that holds a key holds the money. A bug or a stolen key can spend all of it.
-2. **Cost.** A one-cent payment that needs its own transaction costs more in gas than what it buys.
+2. **Cost.** Gas for a separate transaction can exceed the value of a one-cent payment.
 
 ## What MiniRail does
 
@@ -25,7 +47,7 @@ AI agents are starting to pay for APIs and data per request, for example through
 
 Thin off-chain pieces:
 
-- [`offchain/src/merchant.ts`](offchain/src/merchant.ts): an API that answers `402 Payment Required` with its price until the request carries a valid voucher.
+- [`offchain/src/app.ts`](offchain/src/app.ts): an API that answers `402 Payment Required` with its price until the request carries a valid voucher.
 - [`offchain/src/agent.ts`](offchain/src/agent.ts): a plain script (no LLM) that calls the API in a loop, signs vouchers and stops when its budget runs out.
 - [`web/`](web): the web app with an owner console, a merchant dashboard and a "How it works" page.
 
@@ -78,9 +100,11 @@ Gas for 100 paid calls on Sepolia, using three receipts per direct method and on
 | `AgentWallet.pay` per call | 100 | 8,237,900 |
 | **One MiniRail channel** ([open](https://sepolia.etherscan.io/tx/0x42c55f8e79f0f412bcc76aad304a4308b35b3c9ce4711113c5516132133233fd) 441,206 + [settle](https://sepolia.etherscan.io/tx/0x919bfe6d91068d8966b891a22e064beccc9933a0bf71033ea94c313871a6f9c4) 74,961) | **2** | **516,167** |
 
-The channel uses 96.8% less gas and is already cheaper from the 4th call. The wallet's very first channel cost more (832,898 + 161,289) because its storage slots started empty. On a local Anvil chain the same transactions use less gas (channel 204,907, EIP-3009 transfer 65,533; see [`docs/gas-local.json`](docs/gas-local.json)) because Sepolia currently charges more for new storage; the saving is 96.9% there.
+The estimated saving against individual EIP-3009 transfers is **96.8%**. Each per-call total projects the mean of three receipts to 100 payments. The channel benchmark used channel #4 with a 0.03 RUSD deposit and one settlement. At those costs a channel is cheaper from the fourth call.
 
-The three demo moments on Sepolia:
+The 100-call experiment used channel #1, the wallet’s first opening. It used 832,898 + 161,289 = **994,187 gas**, a **93.9%** saving against the same projected baseline. Local Anvil measurements are recorded [separately](docs/gas-local.json).
+
+Three separate checks on Sepolia follow. A failed receipt confirms a revert. Error names were checked by replaying the transaction inputs against historical state.
 
 | Moment | Transactions |
 |---|---|
@@ -108,7 +132,7 @@ Install [Foundry](https://getfoundry.sh/) and Node 22+ first. The local demo use
 git clone https://github.com/wureny/miniRail.git
 cd miniRail
 export PATH="$HOME/.foundry/bin:$PATH"
-cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts --no-git && cd ..
+cd contracts && forge install foundry-rs/forge-std@v1.18.0 OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git && cd ..
 npm run install:all
 ```
 

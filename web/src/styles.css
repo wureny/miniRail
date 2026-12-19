@@ -510,3 +510,50 @@ details[open] summary {margin-bottom:10px}
   .notices {bottom:auto;top:8px;right:8px}
   .notice {padding:7px 10px}
 }
+
+/* Recorded Sepolia experiments and read-only checks */
+.mode {display:inline-flex;background:var(--fill);border-radius:10px;padding:4px;gap:3px;font-size:.91em}
+.mode a {color:var(--muted);padding:.45em .85em;font-weight:550;border-radius:7px;white-space:nowrap}
+.mode [aria-current] {color:var(--blue);background:white;box-shadow:0 1px 3px #1010141a}
+.section-head a,.journey a,.guide-row>a {display:inline-flex;gap:5px;align-items:center;font-weight:560}
+.section-head a {font-size:.92em}
+.journey svg {font-size:1.2em}
+.journey svg:last-child,.section-head a svg {font-size:.95em}
+.top-end small {display:block;margin-top:6px}
+.guide-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(12em,32%);gap:1.6em;align-items:center;border-bottom:1px solid var(--line);padding:1.15em 0}
+.guide-row p,.rule-intro h2+p {margin-top:6px}
+.guide-row p,.check-run p {font-size:.95em;color:var(--muted);max-width:76ch}
+.guide-row code {display:block;font-size:.82em;color:var(--red);margin-top:.4em}
+.guide-row > :last-child {justify-self:end;text-align:right}
+.guide-row .check {justify-content:flex-end;margin:0}
+.receipt {display:grid;gap:.25em;font-weight:560}
+.receipt a,.receipt-links a {font:inherit}
+.receipt-links,.scrub {display:flex;align-items:center;gap:1em;justify-content:space-between;font-size:.91em;font-weight:540;margin-top:.85em}
+.scrub input {margin:0;min-height:28px;padding:0;width:100%;accent-color:var(--blue)}
+.scrub span {white-space:nowrap;min-width:5em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.wide-replay {margin-top:auto}
+.wide-replay button,.compact-replay button {width:100%}
+.compact-replay {display:none}
+.recorded .stat-value,.recorded dd {font-variant-numeric:tabular-nums}
+.check {margin-top:1em;display:flex;align-items:center;flex-wrap:wrap;gap:.6em 1em}
+.check .btn {color:var(--blue)}
+.check span {font-size:.9em}
+.check-run {padding-block:1.3em;border-block:1px solid var(--line)}
+@media(max-width:990px) {
+  .top-end small {margin:0}
+  .mode {font-size:14px}
+}
+@media(max-width:740px) {
+  .guide-row {display:block;padding-block:1.1em}
+  .guide-row > :last-child {margin-top:10px;text-align:left;justify-content:start}
+  .receipt {display:flex;align-items:center;gap:1.2em}
+  .top-end small {font-size:11px}
+  .recorded .settlement {grid-row:auto}
+  .compact-replay {display:block;margin:.8em 0}
+  .wide-replay {display:none}
+  .recorded .cols {gap:12px}
+  .recorded .table {font-size:clamp(11px,3.1vw,13px)}
+  .recorded .table td {font-variant-numeric:tabular-nums}
+  .recorded .stat-label {min-height:2.6em}
+  .check .btn {font-size:1em}
+}

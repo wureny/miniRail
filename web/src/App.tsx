@@ -8,6 +8,7 @@ import { useWalletState } from "./lib/hooks";
 import { useWallet } from "./lib/wallet";
 import { How } from "./views/How";
 
+import { RuleChecks } from "./components/Review";
 import { Owner } from "./views/Owner";
 
 const Merchant = lazy(() => import("./views/Merchant").then(({ Merchant }) => ({ default: Merchant })));
@@ -17,10 +18,14 @@ const ROUTES = [
   { hash: "#/owner", label: "Owner console", icon: PiStack },
   { hash: "#/merchant", label: "Merchant dashboard", icon: PiStorefront },
 ] as const;
-type Route = (typeof ROUTES)[number]["hash"];
+type Route = (typeof ROUTES)[number]["hash"] | "#/merchant/live" | "#/owner/live";
 
 function useRoute(): Route {
-  const read = (): Route => (ROUTES.find((r) => r.hash === window.location.hash)?.hash ?? "#/how");
+  const read = (): Route => {
+    const hash = window.location.hash;
+    if (hash === "#/merchant/live" || hash === "#/owner/live") return hash;
+    return ROUTES.find(r => r.hash === hash)?.hash ?? "#/how";
+  };
   const [route, setRoute] = useState<Route>(read);
   useEffect(() => {
     const onChange = () => {
@@ -44,7 +49,7 @@ export function App() {
         </a>
         <nav aria-label="Pages">
           {ROUTES.map((r) => (
-            <a key={r.hash} href={r.hash} aria-current={route === r.hash ? "page" : undefined}>
+            <a key={r.hash} href={r.hash} aria-current={route.startsWith(r.hash) ? "page" : undefined}>
               <r.icon />{r.label}
             </a>
           ))}
@@ -52,7 +57,7 @@ export function App() {
         {isLocal && deployment && <LocalDemo />}
         <div className="top-end">
           <span className="network">{isLocal ? <PiFlask /> : <FaEthereum />}{networkLabel}</span>
-          {deployment && <Connect />}
+          {deployment && (isLocal || route.endsWith("/live")) ? <Connect /> : <small className="muted">No wallet required</small>}
         </div>
       </aside>
 
@@ -63,10 +68,12 @@ export function App() {
               No contracts deployed on {networkLabel} yet. Run npm run deploy:{isLocal ? "local" : "sepolia"} and reload.
             </p>
           </div>
-        ) : route === "#/owner" ? (
+        ) : route === "#/owner" && !isLocal ? (
+          <RuleChecks />
+        ) : route.startsWith("#/owner") ? (
           <Owner />
-        ) : route === "#/merchant" ? (
-          <Suspense fallback={<div className="page">Loading merchant…</div>}><Merchant /></Suspense>
+        ) : route.startsWith("#/merchant") ? (
+          <Suspense fallback={<div className="page">Loading merchant…</div>}><Merchant live={isLocal || route === "#/merchant/live"} /></Suspense>
         ) : (
           <How />
         )}

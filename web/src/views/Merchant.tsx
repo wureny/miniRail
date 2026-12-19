@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Check, Mode, Out, repo } from "../components/Review";
+import { recording, txs, verifyRun } from "../lib/verify";
 import { Addr, Stat, TxLink } from "../components/bits";
 import { chain, deployment, isLocal } from "../lib/chain";
 import { clock, duration, num, rusd, sameAddress } from "../lib/format";
@@ -13,7 +15,90 @@ import { useWallet } from "../lib/wallet";
 const d = deployment!;
 const units = (amount: bigint | string) => Number(amount) / 1e6;
 
-export function Merchant() {
+export function Merchant({ live }: { live: boolean }) {
+  return live ? <LiveMerchant /> : <RecordedMerchant />;
+}
+
+function RecordedMerchant() {
+  const { calls, price, deposit } = recording;
+  const end = calls.length + 1; // One more frame for on-chain settlement.
+  const [frame, setFrame] = useState(end);
+  const [playing, setPlaying] = useState(false);
+  const [all, setAll] = useState(false);
+  const settled = frame === end;
+  const rows = calls.slice(0, frame);
+  const total = rows.at(-1)?.cumulativeAmount ?? "0";
+  const shown = all ? rows : rows.slice(-5);
+
+  useEffect(() => {
+    if (!playing || settled) return;
+    const timer = window.setTimeout(() => {
+      setFrame(frame + 1);
+      if (frame + 1 === end) setPlaying(false);
+    }, frame === calls.length ? 700 : 85);
+    return () => window.clearTimeout(timer);
+  }, [frame, playing, settled, end]);
+
+  const replay = <button className="btn primary" onClick={() => {
+    if (settled) setFrame(0);
+    setPlaying(!playing);
+  }}>{settled ? "Replay 100 calls" : playing ? "Pause replay" : "Resume replay"}</button>;
+
+  return <div className="page merchant recorded">
+    <header className="head"><h1>Merchant dashboard</h1><Mode page="merchant" live={false} /></header>
+    <div className="stats">
+      <Stat label="Paid calls" value={rows.length} />
+      <Stat label="On-chain transactions" value={settled ? 2 : 1} />
+      <Stat label="Received" value={settled ? rusd(BigInt(total)) : "0.00"} unit="RUSD" />
+    </div>
+    <div className="cols">
+      <section>
+        <h2>Cumulative voucher amount</h2>
+        <p className="muted">Merchant log · 17 Dec 2026 · No new payments</p>
+        <VoucherChart requests={rows} record={{ calls: rows.length, cumulativeAmount: total }}
+          channel={{ deposit: BigInt(deposit) }} price={BigInt(price)} />
+        <div className="scrub">
+          <input type="range" aria-label="Replay position" min={0} max={end} value={frame}
+            aria-valuetext={settled ? "Settled" : rows.length + " paid calls"}
+            onChange={e => { setPlaying(false); setFrame(e.target.valueAsNumber); }} />
+          <span>{settled ? "Settled" : rows.length + " / " + calls.length}</span>
+        </div>
+        <div className="compact-replay">{replay}</div>
+      </section>
+      <section className="panel settlement">
+        <h2>Channel #1</h2>
+        <dl>
+          <div><dt>Deposit</dt><dd>1.00 RUSD</dd></div>
+          <div><dt>Rate</dt><dd>0.01 RUSD per call</dd></div>
+          <div><dt>Signed total</dt><dd>{rusd(BigInt(total))} RUSD</dd></div>
+          <div><dt>Settlement</dt><dd className={settled ? "success" : "pending"}>{settled ? "Settled" : "Pending"}</dd></div>
+        </dl>
+        <div className="wide-replay">{replay}</div>
+        <div className="receipt-links"><TxLink hash={txs.open} label="1 · Open ↗" /><TxLink hash={txs.settle} label="2 · Settle ↗" /></div>
+      </section>
+    </div>
+    <section className="check-run">
+      <h2>Verify the completed run</h2>
+      <p className="muted">The merchant logged each call off-chain. Sepolia records the deposit and the final signed total. Check both receipts and recover the signer directly in your browser.</p>
+      <Check run={verifyRun} label="Verify on Sepolia" fallback="Could not read Sepolia. Open the two receipts above to check the amounts." />
+    </section>
+    <section>
+      <div className="section-head"><h2>Request history</h2><Out href={repo + "/blob/main/docs/experiments/channel-1.json"}>Source log</Out></div>
+      <table className="table">
+        <thead><tr><th>Call</th><th>Time (UTC)</th><th>Endpoint</th><th>Total</th></tr></thead>
+        <tbody>{shown.slice().reverse().map(r => <tr key={r.n}>
+          <td>#{r.n}</td><td>{new Date(r.t).toISOString().slice(11,23)}</td><td><code>/api/quote</code></td><td>{rusd(BigInt(r.cumulativeAmount))} RUSD</td>
+        </tr>)}</tbody>
+      </table>
+      <div className="journey">
+        {rows.length > 5 && <button className="link" onClick={() => setAll(!all)}>{all ? "Show latest 5" : "Show all " + rows.length + " calls"}</button>}
+        <a href="#/owner">Review wallet rules →</a>
+      </div>
+    </section>
+  </div>;
+}
+
+function LiveMerchant() {
   const channels = useChannels();
   const api = useMerchantApi();
   const activity = useActivity();
@@ -39,7 +124,8 @@ export function Merchant() {
     <div className="page merchant">
       <header className="head">
         <h1>Merchant dashboard</h1>
-        <span className={`state ${online ? "" : "state-off"}`}>{online ? "API online" : api.isPending ? "Connecting…" : "API offline"}</span>
+        <div className="head-action">{!isLocal && <Mode page="merchant" live />}
+        <span className={`state ${online ? "" : "state-off"}`}>{online ? "API online" : api.isPending ? "Connecting…" : "API offline"}</span></div>
       </header>
       {!online && !api.isPending && <p className="note">{(api.data && !api.data.online && api.data.reason) || "Merchant API unavailable."} Signed vouchers and request history will appear when it reconnects.</p>}
       {channels.isError ? <p className="banner">Unable to read channels. Check the network connection.</p>
@@ -53,7 +139,7 @@ export function Merchant() {
         ) : (
         <>
           <div className="stats">
-            <Stat label="Paid calls" value={online ? num(record?.calls ?? 0) : "—"} />
+            <Stat label="Paid calls" value={online ? record ? num(record.calls) : "—" : "—"} />
             <Stat label={count === 1 ? "On-chain transaction" : "On-chain transactions"} value={count ?? "—"} />
             <Stat label="Unsettled" value={online || current.closed || current.settled === current.deposit ? rusd(owed) : "—"} unit="RUSD" />
           </div>
@@ -138,7 +224,7 @@ function Settlement({channel: c, record, price, owed, count}: {
     <h2>Channel #{c.id}</h2>
     <dl>
       <div><dt>Rate</dt><dd>{price ? rusd(price) + " RUSD per call" : "—"}</dd></div>
-      <div><dt>Signed total</dt><dd>{price ? rusd(BigInt(record?.cumulativeAmount ?? 0)) + " RUSD" : "—"}</dd></div>
+      <div><dt>Signed total</dt><dd>{price && record ? rusd(BigInt(record.cumulativeAmount)) + " RUSD" : "—"}</dd></div>
       <div><dt>Received on-chain</dt><dd>{rusd(c.settled)} RUSD</dd></div>
       <div><dt>Settlement</dt><dd className={owed ? "pending" : full || c.settled ? "success" : ""}>{status}</dd></div>
     </dl>
@@ -155,7 +241,9 @@ function Settlement({channel: c, record, price, owed, count}: {
 }
 
 function VoucherChart({requests, record, channel, price}: {
-  requests: CallEvent[]; record?: VoucherRecord; channel: Channel; price?: bigint;
+  requests: Pick<CallEvent, "n" | "cumulativeAmount">[];
+  record?: Pick<VoucherRecord, "calls" | "cumulativeAmount">;
+  channel: Pick<Channel, "deposit">; price?: bigint;
 }) {
   if (!record || !price) return <div className="empty plot-empty">Waiting for signed vouchers</div>;
   const data = requests.map(r => ({ n: r.n, amount: units(r.cumulativeAmount) }));
@@ -165,7 +253,7 @@ function VoucherChart({requests, record, channel, price}: {
   const max = Math.max(last.n, Math.floor(Number(channel.deposit) / Number(price)));
   const top = units(channel.deposit);
   const ticks = [0, .25, .5, .75, 1];
-  return <figure className="voucher-chart" aria-label={`${last.n} paid calls totaling ${last.amount} RUSD`}>
+  return <figure className="voucher-chart" aria-label={`${last.n} paid call${last.n === 1 ? "" : "s"} totaling ${last.amount} RUSD`}>
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <AreaChart data={data} margin={{top: 48, right: 38, left: 0, bottom: 32}}>
         <CartesianGrid vertical={false} strokeDasharray="6 5" stroke="#ccd0e0" />
