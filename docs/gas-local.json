@@ -1,0 +1,14 @@
+{
+  "network": "local",
+  "chainId": 31337,
+  "measuredAt": "2026-12-15T22:34:55.512Z",
+  "samples": 3,
+  "eip3009PerCall": "65533",
+  "walletPayPerCall": "59167",
+  "channelOpen": "146434",
+  "channelSettle": "58473",
+  "txs": {
+    "open": "0x8dfc352289d384ca28862c9ee48bdcffe23360d8ee913c8a3447300fca6962ed",
+    "settle": "0x90413df441f62079a34b8e5f5510354b4897124cdb33cb4389f9d876bdcd635b"
+  }
+}

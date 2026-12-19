@@ -1,0 +1,23 @@
+{
+  "name": "minirail-offchain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "merchant": "tsx src/merchant.ts",
+    "agent": "tsx src/agent.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^4.0.3",
+    "hono": "^4.6.14",
+    "viem": "^2.21.55"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

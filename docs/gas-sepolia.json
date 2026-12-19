@@ -1,0 +1,14 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "measuredAt": "2026-12-17T17:20:15.327Z",
+  "samples": 3,
+  "eip3009PerCall": "161973",
+  "walletPayPerCall": "82379",
+  "channelOpen": "441206",
+  "channelSettle": "74961",
+  "txs": {
+    "open": "0x42c55f8e79f0f412bcc76aad304a4308b35b3c9ce4711113c5516132133233fd",
+    "settle": "0x919bfe6d91068d8966b891a22e064beccc9933a0bf71033ea94c313871a6f9c4"
+  }
+}
